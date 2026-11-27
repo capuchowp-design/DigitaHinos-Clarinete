@@ -31,6 +31,11 @@ for line in open(os.path.join(ROOT, "version.txt"), encoding="utf-8"):
 name, code = ver.get("VERSION_NAME"), ver.get("VERSION_CODE")
 if not name or not code or not code.isdigit():
     die("version.txt precisa ter VERSION_NAME=1.0.0 e VERSION_CODE=1 (número inteiro)")
+# a Google Play exige versionCode MAIOR a cada envio: soma o número da execução do workflow (RUN_NUMBER)
+run = os.environ.get("RUN_NUMBER", "")
+if run.isdigit():
+    code = str(int(code) + int(run))
+    name = name + "." + run
 gradle = os.path.join(ANDROID, "app", "build.gradle")
 if not os.path.exists(gradle):
     die("android/app/build.gradle não encontrado")
