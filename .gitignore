@@ -5,3 +5,4 @@ android/
 *.jks
 *.b64
 keystore*
+ks.txt
