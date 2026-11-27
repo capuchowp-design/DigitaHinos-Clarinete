@@ -1,10 +1,26 @@
-name: Gerar APK assinado
+name: Gerar APK e AAB (Clarinete)
 
 on:
-  workflow_dispatch:
+  workflow_dispatch:      # botão "Run workflow" na aba Actions
+    inputs:
+      canal:
+        description: 'play = .aab para a Google Play (Billing, sem Pix) | apkpure = .apk com Pix'
+        type: choice
+        options: [play, apkpure]
+        default: play
+      anuncios_teste:
+        description: 'Marcado = anúncios de TESTE do Google (use nos testes). DESMARQUE só no build que vai para produção.'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
+
+env:
+  CANAL: ${{ inputs.canal || 'play' }}
+  ADS_TESTE: ${{ inputs.anuncios_teste == false && 'false' || 'true' }}
+  # >>> TROQUE pelo ID do APP do Clarinete no AdMob (formato ca-app-pub-XXXX~YYYY). O valor abaixo é o ID de TESTE do Google.
+  ADMOB_APP_ID: ca-app-pub-3940256099942544~3347511713
 
 jobs:
   build:
@@ -26,19 +42,28 @@ jobs:
           done
           [ "$ok" = "1" ] || exit 1
 
-      - name: Instalar Node
-        uses: actions/setup-node@v4
+      - name: Conferir IDs do AdMob (build de produção)
+        if: env.CANAL == 'play' && env.ADS_TESTE == 'false'
+        run: |
+          if echo "$ADMOB_APP_ID" | grep -q "3940256099942544"; then
+            echo "::error::Build de produção com o ID de TESTE do AdMob. Troque ADMOB_APP_ID neste arquivo e adRewardedId no pro-config.js pelos IDs reais do app Clarinete."
+            exit 1
+          fi
+          if grep -q "3940256099942544" pro-config.js; then
+            echo "::error::pro-config.js ainda tem o bloco de anúncio de TESTE (adRewardedId). Troque pelo ID real do Clarinete."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Instalar Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Instalar Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
@@ -47,30 +72,67 @@ jobs:
           npm install --no-audit --no-fund
           python -m pip install pillow
 
-      - name: Montar o app (www)
-        run: python scripts/prepare_web.py
+      - name: Montar pasta www
+        run: npm run prepare:www
 
-      - name: Criar o projeto Android
+      - name: Criar projeto Android
         run: |
           npx cap add android
           npx cap sync android
 
-      - name: Ajustar versão, ícones e tela de abertura
+      - name: ID do app AdMob no AndroidManifest (todos os canais)
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i "s#</application>#    <meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"$ADMOB_APP_ID\"/>\n    </application>#" $M
+          grep -q "APPLICATION_ID" $M || { echo "::error::Não consegui inserir o ID do AdMob no AndroidManifest"; exit 1; }
+          # Permissão do ID de publicidade (Android 13+): exigida pela Play porque o app declara que usa anúncios
+          grep -q "permission.AD_ID" $M || sed -i "s#</manifest>#    <uses-permission android:name=\"com.google.android.gms.permission.AD_ID\"/>\n</manifest>#" $M
+          grep -q "permission.AD_ID" $M || { echo "::error::Não consegui inserir a permissão AD_ID no AndroidManifest"; exit 1; }
+
+      - name: Versão, ícones (adaptativo) e tela de abertura
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
         run: python scripts/android_setup.py
 
-      - name: Compilar (release)
+      - name: Compilar APK (apkpure)
+        if: env.CANAL == 'apkpure'
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Alinhar e assinar com a sua chave
+      - name: Compilar AAB (play)
+        if: env.CANAL == 'play'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Assinar o AAB com a sua chave (play)
+        if: env.CANAL == 'play'
+        run: |
+          set -e
+          source version.txt
+          OUT="DigitaHinosClarinete-${VERSION_NAME}.${GITHUB_RUN_NUMBER}-$((VERSION_CODE + GITHUB_RUN_NUMBER)).aab"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          jarsigner -keystore "$RUNNER_TEMP/release.keystore" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" \
+            -signedjar "$OUT" android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          unzip -p "$OUT" base/manifest/AndroidManifest.xml | strings | grep -q "com.google.android.gms.permission.AD_ID" \
+            && echo "OK: permissão AD_ID presente no AAB." \
+            || { echo "::error::A permissão AD_ID NÃO está no AAB final."; exit 1; }
+          keytool -list -v -keystore "$RUNNER_TEMP/release.keystore" -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" | grep -E "SHA256|SHA-256" | tee sign-report.txt
+          rm -f "$RUNNER_TEMP/release.keystore"
+          echo "ART_FILE=$OUT" >> "$GITHUB_ENV"
+
+      - name: Alinhar e assinar o APK com a sua chave (apkpure)
+        if: env.CANAL == 'apkpure'
         run: |
           set -e
           source version.txt
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          echo "Build-tools: $BT"
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           UNSIGNED=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
-          OUT="DigitaHinosClarinete-${VERSION_NAME}-${VERSION_CODE}.apk"
+          OUT="DigitaHinosClarinete-${VERSION_NAME}.${GITHUB_RUN_NUMBER}-$((VERSION_CODE + GITHUB_RUN_NUMBER)).apk"
           "$BT/zipalign" -p -f 4 "$UNSIGNED" aligned.apk
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$OUT" aligned.apk
@@ -80,23 +142,25 @@ jobs:
           echo "---- Pacote ----" | tee -a sign-report.txt
           "$BT/aapt" dump badging "$OUT" | grep -E "^package:|sdkVersion|targetSdkVersion|uses-permission" | tee -a sign-report.txt || true
           rm -f "$RUNNER_TEMP/release.keystore" aligned.apk
-          echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+          echo "ART_FILE=$OUT" >> "$GITHUB_ENV"
 
-      - name: Guardar o APK (aba Actions > Artifacts)
+      - name: Guardar o arquivo (aba Actions > Artifacts)
         uses: actions/upload-artifact@v4
         with:
-          name: DigitaHinosClarinete-apk
+          name: DigitaHinosClarinete-${{ env.CANAL }}
           path: |
             DigitaHinosClarinete-*.apk
+            DigitaHinosClarinete-*.aab
             sign-report.txt
           retention-days: 30
 
-      - name: Criar rascunho de Release com o APK (download direto no celular)
+      - name: Criar rascunho de Release (download direto no celular)
+        if: env.CANAL == 'apkpure'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           source version.txt
-          gh release create "apk-${VERSION_NAME}-build${GITHUB_RUN_NUMBER}" "$APK_FILE" sign-report.txt \
-            --draft --title "DigitaHinos Clarinete ${VERSION_NAME} (build ${GITHUB_RUN_NUMBER})" \
+          gh release create "apk-${VERSION_NAME}-build${GITHUB_RUN_NUMBER}" "$ART_FILE" sign-report.txt \
+            --draft --title "DigitaHinos Clarinete ${VERSION_NAME}.${GITHUB_RUN_NUMBER} (APK)" \
             --notes "APK assinado. Confira sign-report.txt."
