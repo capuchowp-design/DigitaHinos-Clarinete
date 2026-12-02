@@ -1417,7 +1417,7 @@ function buildVoiceBar(notes,names){
         else { const t=+v.slice(1); state.voiceSel=new Set([t]); state.octSet=v[0]==='o'?new Set([t]):new Set(); }
         claRefresh();
     };
-    sel.value=tracks.length>1?'all':'v'+tracks[0]; bar.hidden=false;
+    sel.value=tracks.length>1?'all':'v'+tracks[0]; bar.hidden=false; claSyncOct();
 }
 function setVoiceSel(list){
     state.voiceSel=new Set(list); state.octSet=new Set();
@@ -1425,9 +1425,18 @@ function setVoiceSel(list){
 }
 // notas que tocam = vozes escolhidas, com 8ª acima onde pedido, e SEMPRE dentro do alcance do clarinete:
 // a nota que soa é a mesma que a digitação mostrada (nota fora do alcance sobe/desce de oitava)
-function claFit(m){ const T=CLATYPES[claType], t=T.t, hi=T.hi||96; let w=m+t; while(w>hi){ m-=12; w-=12; } while(w<52){ m+=12; w+=12; } return m; }
+function claFit(m){ const T=CLATYPES[claType], t=T.t, hi=T.hi||96; m+=(T.sh||0); let w=m+t; while(w>hi){ m-=12; w-=12; } while(w<52){ m+=12; w+=12; } return m; }
+// +1 oitava só vale para o clarinete; os clarones não alcançam essa altura
+function claOct(t){ return state.octSet.has(t)&&claGeo().fam==='cl'?12:0; }
+function claSyncOct(){
+    const sel=document.getElementById('voiceSelect'); if(!sel||!state.voiceList) return;
+    const off=claGeo().fam!=='cl';
+    if(off&&state.octSet.size){ state.octSet=new Set(); refreshVoiceBar(); }
+    [...sel.options].forEach(o=>{ if(o.value[0]!=='o') return; const v=state.voiceList.find(x=>x.track===+o.value.slice(1)); if(!v) return;
+        o.disabled=off; o.textContent=v.name+(off?' (+1 oitava: indisponível no clarone)':' (+1 oitava)'); });
+}
 function claDerive(){
-    return state.allNotes.filter(n=>state.voiceSel.has(n.track||0)).map(n=>Object.assign({},n,{midi:claFit(n.m0+(state.octSet.has(n.track||0)?12:0))}));
+    return state.allNotes.filter(n=>state.voiceSel.has(n.track||0)).map(n=>Object.assign({},n,{midi:claFit(n.m0+claOct(n.track||0))}));
 }
 function toggleOct(t){ state.octSet.has(t)?state.octSet.delete(t):state.octSet.add(t); refreshVoiceBar(); claRefresh(); }
 function claRefresh(){
@@ -1658,6 +1667,7 @@ const SOL=['Dó','Dó♯','Ré','Mi♭','Mi','Fá','Fá♯','Sol','Sol♯','Lá'
 function writtenOf(m){ const T=CLATYPES[claType]; let w=m+T.t; while(w>(T.hi||96)) w-=12; while(w<52) w+=12; return w; }
 // Tipos de clarinete: t = semitons somados à nota real (MIDI) para obter a altura escrita (transposição)
 // fam = desenho do instrumento · hi = nota escrita mais aguda usada (a mais grave é sempre Mi3, a digitação é a mesma em toda a família)
+// sh = oitavas extras para baixo: a MESMA nota escrita soa 8ª mais grave no contrabaixo do que no baixo
 // Os clarones soam MAIS GRAVE que o escrito: alto em Mi♭ (6ª maior), baixo em Si♭ (9ª maior), contrabaixo em Si♭ (2 oitavas + 2ª maior)
 const CLATYPES={
  'sib':{n:'Clarinete em Si♭',t:2,fam:'cl',hi:96,desc:'escrito um tom acima do som'},
@@ -1666,7 +1676,7 @@ const CLATYPES={
  'do':{n:'Clarinete em Dó',t:0,fam:'cl',hi:96,desc:'escrito como soa'},
  'alto':{n:'Clarone alto em Mi♭',t:9,fam:'alto',hi:91,desc:'escrito uma sexta maior acima do som'},
  'baixo':{n:'Clarone baixo em Si♭',t:14,fam:'baixo',hi:91,desc:'escrito uma nona maior acima do som'},
- 'contra':{n:'Clarone contrabaixo em Si♭',t:26,fam:'contra',hi:84,desc:'escrito duas oitavas e uma segunda maior acima do som'}
+ 'contra':{n:'Clarone contrabaixo em Si♭',t:26,fam:'contra',hi:91,sh:-12,desc:'escrito duas oitavas e uma segunda maior acima do som (soa uma oitava abaixo do clarone baixo)'}
 };
 let claType='sib'; try{ const v=localStorage.getItem('claType'); if(CLATYPES[v]) claType=v; }catch(e){}
 
@@ -1947,7 +1957,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     const grp=(label,keys)=>{ const g=document.createElement('optgroup'); g.label=label;
         keys.forEach(k=>{ const v=CLATYPES[k], o=document.createElement('option'); o.value=k; o.textContent=v.n; o.title=v.desc; if(k===claType) o.selected=true; g.appendChild(o); }); sel.appendChild(g); };
     grp('Clarinetes',['sib','la','mib','do']); grp('Clarones (família grave)',['alto','baixo','contra']);
-    sel.addEventListener('change',()=>{ claType=sel.value; sel.title=(CLATYPES[claType]||{}).desc||''; try{localStorage.setItem('claType',claType);}catch(e){} if(state.midiLoaded) claRefresh(); else drawPiano(); });
+    sel.addEventListener('change',()=>{ claType=sel.value; sel.title=(CLATYPES[claType]||{}).desc||''; claSyncOct(); try{localStorage.setItem('claType',claType);}catch(e){} if(state.midiLoaded) claRefresh(); else drawPiano(); });
     box.appendChild(sel);
 });
 
@@ -3948,7 +3958,7 @@ function cbScoreNotes(src){
     return src.map(n=>{
         const a=cbBeatPos(n.startTime)-p0+pk, b=cbBeatPos(n.endTime)-p0+pk;
         const beat=1+Math.max(0,Math.round(a/q))*q, end=1+Math.max(0,Math.round(b/q))*q;
-        return {midi:Math.max(21,Math.min(108,claFit(n.m0+(state.octSet.has(n.track||0)?12:0))+tr)), beat, duration:Math.max(q,end-beat),
+        return {midi:Math.max(21,Math.min(108,claFit(n.m0+claOct(n.track||0))+tr)), beat, duration:Math.max(q,end-beat),
             velocity:90, voice:Math.max(0,ids.indexOf(n.track||0)), accidental:0,dotted:false,dotted2:false,tied:false,articulations:[],t0:n.startTime,t1:n.endTime};
     });
 }

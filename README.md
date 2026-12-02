@@ -8,9 +8,9 @@ Visualizador MIDI com digitação de clarinete (E3–Dó7). Biblioteca de 480 hi
 | Clarinete em Si♭ / Lá / Dó, Requinta em Mi♭ | +2 / +3 / 0 / −3 semitons | clarinete reto |
 | Clarone alto em Mi♭ | +9 (6ª maior acima) | pescoço curvo e campana voltada para cima, como o sax alto |
 | Clarone baixo em Si♭ | +14 (9ª maior acima) | pescoço em "pescoço de ganso" e campana grande, como o sax tenor |
-| Clarone contrabaixo em Si♭ | +26 (2 oitavas + 2ª maior) | igual ao baixo, em proporção maior (laço alto, tubo grosso, madeira avermelhada) |
+| Clarone contrabaixo em Si♭ | +26 (2 oitavas + 2ª maior) | igual ao baixo, em proporção maior (laço alto, tubo grosso, madeira avermelhada); soa uma oitava abaixo do baixo |
 
-A digitação é a mesma em toda a família (muda só a nota escrita). Ao trocar de instrumento, a nota que soa, a digitação, a armadura e a partitura/PDF são recalculadas; notas fora do alcance do instrumento sobem/descem de oitava (alto e baixo: até Sol6 escrito; contrabaixo: até Dó6 escrito; mais grave: Mi3 escrito).
+A digitação é a mesma em toda a família (muda só a nota escrita). A opção "+1 oitava" das vozes fica desativada nos clarones (não alcançam a altura do clarinete). Ao trocar de instrumento, a nota que soa, a digitação, a armadura e a partitura/PDF são recalculadas; notas fora do alcance do instrumento sobem/descem de oitava (alto e baixo: até Sol6 escrito; contrabaixo: até Sol6 escrito; mais grave: Mi3 escrito).
 
 ## Partitura com digitação
 A partitura (ao vivo, janela de partitura e PDF) mostra, sob cada nota, o desenho das chaves do clarinete, igual ao do app (vermelho = mão esquerda, verde = mão direita; colorido = apertado).
