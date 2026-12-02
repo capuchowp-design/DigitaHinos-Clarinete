@@ -732,7 +732,7 @@
       <button class="score-action-btn primary" id="scPdf" style="margin-left:auto">⬇ Baixar PDF</button>
     </div>
     <div class="pb-body" id="scBody" style="padding:14px 10px"></div>
-    <div class="pb-fine" style="padding:8px 16px 10px;margin:0;border-top:1px solid var(--border-main)">Partitura escrita na altura do clarinete escolhido (Si♭, Lá, Mi♭ ou Dó). O ritmo é arredondado para fusas (1/32); notas simultâneas viram acordes e notas que passam da barra do compasso são ligadas.</div>
+    <div class="pb-fine" style="padding:8px 16px 10px;margin:0;border-top:1px solid var(--border-main)">Partitura escrita na altura do instrumento escolhido (clarinete em Si♭, Lá, Mi♭ ou Dó; clarone alto, baixo ou contrabaixo). O ritmo é arredondado para fusas (1/32); notas simultâneas viram acordes e notas que passam da barra do compasso são ligadas.</div>
   </div>
 </div>
 
@@ -1425,7 +1425,7 @@ function setVoiceSel(list){
 }
 // notas que tocam = vozes escolhidas, com 8ª acima onde pedido, e SEMPRE dentro do alcance do clarinete:
 // a nota que soa é a mesma que a digitação mostrada (nota fora do alcance sobe/desce de oitava)
-function claFit(m){ const t=CLATYPES[claType].t; let w=m+t; while(w>96){ m-=12; w-=12; } while(w<52){ m+=12; w+=12; } return m; }
+function claFit(m){ const T=CLATYPES[claType], t=T.t, hi=T.hi||96; let w=m+t; while(w>hi){ m-=12; w-=12; } while(w<52){ m+=12; w+=12; } return m; }
 function claDerive(){
     return state.allNotes.filter(n=>state.voiceSel.has(n.track||0)).map(n=>Object.assign({},n,{midi:claFit(n.m0+(state.octSet.has(n.track||0)?12:0))}));
 }
@@ -1655,9 +1655,19 @@ function drawGrid(w,h,hl,pps){
 const CLAF={52:'L1 L2 L3 P3 R1 R2 R3 th',53:'L1 L2 L3 P4 R1 R2 R3 th',54:'L1 L2 L3 P1 R1 R2 R3 th',55:'L1 L2 L3 R1 R2 R3 th',56:'L1 L2 L3 P2 R1 R2 R3 th',57:'L1 L2 L3 R1 R2 th',58:'L1 L2 L3 R1 th',59:'L1 L2 L3 R2 th',60:'L1 L2 L3 th',61:'L1 L2 L3 LC th',62:'L1 L2 th',63:'L1 L2 T2 th',64:'L1 th',65:'th',66:'L1',67:'',68:'GS',69:'A',70:'A reg',71:'L1 L2 L3 P3 R1 R2 R3 reg th',72:'L1 L2 L3 P4 R1 R2 R3 reg th',73:'L1 L2 L3 P1 R1 R2 R3 reg th',74:'L1 L2 L3 R1 R2 R3 reg th',75:'L1 L2 L3 P2 R1 R2 R3 reg th',76:'L1 L2 L3 R1 R2 reg th',77:'L1 L2 L3 R1 reg th',78:'L1 L2 L3 R2 reg th',79:'L1 L2 L3 reg th',80:'L1 L2 L3 LC reg th',81:'L1 L2 reg th',82:'L1 L2 T2 reg th',83:'L1 reg th',84:'reg th',85:'L2 L3 R1 R2 reg th',86:'L2 L3 P2 R1 reg th',87:'L2 L3 P2 R1 RL reg th',88:'L2 L3 P2 reg th',89:'L2 L3 LC P2 reg th',90:'L2 P2 reg th',91:'L2 P2 R1 R2 reg th',92:'L2 L3 P2 R1 RL reg th',93:'L2 L3 P2 S2 reg th',94:'L1 L2 L3 P4 R1 R2 R3 reg',95:'L1 L2 P1 R1 R2 reg th',96:'L1 P4 R1 reg th'};
 const CLAALT={52:['L1 L2 L3 R1 R2 R3 S1 th','L1 L2 L3 P4 R1 R2 R3 S1 th'],53:['L1 L2 L3 R1 R2 R3 RB th'],54:['L1 L2 L3 R1 R2 R3 S2 th','L1 L2 L3 P4 R1 R2 R3 S2 th'],59:['L1 L2 L3 R1 RL th'],63:['L1 L2 LB th','L1 R1 th'],66:['T1 T2 th'],71:['L1 L2 L3 R1 R2 R3 S1 reg th','L1 L2 L3 P4 R1 R2 R3 S1 reg th'],72:['L1 L2 L3 R1 R2 R3 RB reg th'],73:['L1 L2 L3 R1 R2 R3 S2 reg th','L1 L2 L3 P4 R1 R2 R3 S2 reg th'],78:['L1 L2 L3 R1 RL reg th'],82:['L1 L2 LB reg th','L1 R1 reg th'],87:['L2 L3 P2 R2 reg th']};
 const SOL=['Dó','Dó♯','Ré','Mi♭','Mi','Fá','Fá♯','Sol','Sol♯','Lá','Si♭','Si'], LET=[0,0,1,2,2,3,3,4,4,5,6,6], ACC=['','♯','','♭','','','♯','','♯','','♭',''];
-function writtenOf(m){ let w=m+CLATYPES[claType].t; while(w>96) w-=12; while(w<52) w+=12; return w; }
+function writtenOf(m){ const T=CLATYPES[claType]; let w=m+T.t; while(w>(T.hi||96)) w-=12; while(w<52) w+=12; return w; }
 // Tipos de clarinete: t = semitons somados à nota real (MIDI) para obter a altura escrita (transposição)
-const CLATYPES={'sib':{n:'Clarinete em Si♭',t:2},'la':{n:'Clarinete em Lá',t:3},'mib':{n:'Requinta em Mi♭',t:-3},'do':{n:'Clarinete em Dó',t:0}};
+// fam = desenho do instrumento · hi = nota escrita mais aguda usada (a mais grave é sempre Mi3, a digitação é a mesma em toda a família)
+// Os clarones soam MAIS GRAVE que o escrito: alto em Mi♭ (6ª maior), baixo em Si♭ (9ª maior), contrabaixo em Si♭ (2 oitavas + 2ª maior)
+const CLATYPES={
+ 'sib':{n:'Clarinete em Si♭',t:2,fam:'cl',hi:96,desc:'escrito um tom acima do som'},
+ 'la':{n:'Clarinete em Lá',t:3,fam:'cl',hi:96,desc:'escrito uma terça menor acima do som'},
+ 'mib':{n:'Requinta em Mi♭',t:-3,fam:'cl',hi:96,desc:'escrito uma terça menor abaixo do som'},
+ 'do':{n:'Clarinete em Dó',t:0,fam:'cl',hi:96,desc:'escrito como soa'},
+ 'alto':{n:'Clarone alto em Mi♭',t:9,fam:'alto',hi:91,desc:'escrito uma sexta maior acima do som'},
+ 'baixo':{n:'Clarone baixo em Si♭',t:14,fam:'baixo',hi:91,desc:'escrito uma nona maior acima do som'},
+ 'contra':{n:'Clarone contrabaixo em Si♭',t:26,fam:'contra',hi:84,desc:'escrito duas oitavas e uma segunda maior acima do som'}
+};
 let claType='sib'; try{ const v=localStorage.getItem('claType'); if(CLATYPES[v]) claType=v; }catch(e){}
 
 // Chaves desenhadas junto ao corpo, no mesmo desenho da tabela de digitação (unidades do diagrama; eixo do tubo em x=107).
@@ -1732,6 +1742,93 @@ function claKeysOnly(c,X0,Y0,K,dn,light){
     const order=CLAK.slice().sort((a,b)=>(dn.has(a[0])?1:0)-(dn.has(b[0])?1:0));
     order.forEach(k=>{ const hand=k[1]; const hc=hand==='E'?'#ef5350':'#43a047', hl=hand==='E'?'#ffb3b0':'#b9e8bc'; claKeyDraw(c,k,X,Y,K,dn.has(k[0])?1:0,hc,hl,light,1); });
 }
+
+// ---- geometria por família: K = escala do diagrama de chaves, yT = topo do corpo, tw = meia-largura do tubo, ks = tamanho das chaves ----
+const CLAG={
+ cl:{fam:'cl',K:1.45,cx:330,y0:235,tw:25,ks:1},
+ alto:{fam:'alto',K:1.30,cx:250,yT:222,tw:29,ks:1.1},
+ baixo:{fam:'baixo',K:1.20,cx:255,yT:268,tw:35,ks:1.2},
+ contra:{fam:'contra',K:1.06,cx:292,yT:340,tw:44,ks:1.45}
+};
+['alto','baixo','contra'].forEach(k=>{ const g=CLAG[k]; g.y0=g.yT+41*g.K; });
+function claGeo(){ return CLAG[(CLATYPES[claType]||{}).fam]||CLAG.cl; }
+function claBez(a,b,c2,d,n){ const o=[]; for(let i=0;i<=n;i++){ const t=i/n,u=1-t; o.push([u*u*u*a[0]+3*u*u*t*b[0]+3*u*t*t*c2[0]+t*t*t*d[0], u*u*u*a[1]+3*u*u*t*b[1]+3*u*t*t*c2[1]+t*t*t*d[1]]); } return o; }
+function claChain(segs){ let pts=[]; segs.forEach((q,i)=>{ const p=claBez(q[0],q[1],q[2],q[3],28); pts=pts.concat(i?p.slice(1):p); }); return pts; }
+// tubo de largura variável ao longo de uma linha central (pescoço, bocal, campana). wk=[[u,largura],...]; luz vinda da esquerda
+function claTube(c,pts,wk,fill,edge,hi,shade,sgn){
+    sgn=sgn||1;
+    const n=pts.length, L=[0]; for(let i=1;i<n;i++) L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    const tot=L[n-1]||1;
+    const wAt=u=>{ for(let i=1;i<wk.length;i++){ if(u<=wk[i][0]){ const a=wk[i-1],b=wk[i],f=(u-a[0])/Math.max(1e-6,b[0]-a[0]); return a[1]+(b[1]-a[1])*f; } } return wk[wk.length-1][1]; };
+    const S=[];
+    for(let i=0;i<n;i++){
+        const p0=pts[Math.max(0,i-1)], p1=pts[Math.min(n-1,i+1)]; let dx=p1[0]-p0[0], dy=p1[1]-p0[1]; const l=Math.hypot(dx,dy)||1; dx/=l; dy/=l;
+        let nx=-dy*sgn, ny=dx*sgn;
+        S.push({x:pts[i][0],y:pts[i][1],dx,dy,nx,ny,w:wAt(L[i]/tot)/2});
+    }
+    const side=k=>S.map(p=>[p.x+p.nx*p.w*k,p.y+p.ny*p.w*k]);
+    const A=side(1), B=side(-1).reverse();
+    c.beginPath(); A.concat(B).forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])); c.closePath();
+    c.fillStyle=fill; c.fill(); c.strokeStyle=edge; c.lineWidth=2.5; c.stroke();
+    const line=(k,col,wf)=>{ c.beginPath(); S.forEach((p,i)=>{ const x=p.x+p.nx*p.w*k, y=p.y+p.ny*p.w*k; i?c.lineTo(x,y):c.moveTo(x,y); }); c.strokeStyle=col; c.lineWidth=Math.max(2,S[Math.floor(n/2)].w*wf); c.stroke(); };
+    c.save(); c.lineCap='butt'; line(-.55,shade,.34); line(.5,hi,.2); c.restore();
+    return {S, at:u=>S[Math.max(0,Math.min(n-1,Math.round(u*(n-1))))]};
+}
+// faixa atravessando um tubo (ligadura do bocal, anéis do pescoço)
+function claBand(c,p,len,col,edge){
+    const nx=-p.dy, ny=p.dx, w=p.w+2.5;
+    c.save(); c.lineCap='butt';
+    [[len+3.4,edge],[len,col]].forEach(([lw,cc])=>{ c.beginPath(); c.moveTo(p.x-nx*w,p.y-ny*w); c.lineTo(p.x+nx*w,p.y+ny*w); c.strokeStyle=cc; c.lineWidth=lw; c.stroke(); });
+    c.restore();
+}
+// corpo + pescoço + bocal + campana voltada para cima dos clarones (alto ≈ sax alto; baixo e contrabaixo ≈ sax tenor, o contrabaixo maior)
+function claBigBody(c,G,CX,light){
+    const fam=G.fam, tw=G.tw, K=G.K, yT=G.yT, yB=yT+458*K, yJ=yT+238*K;
+    const edge=light?'#26323d':'#07090b', metal=light?'#8895a1':'#b7c2cc', metalHi=light?'rgba(255,255,255,.55)':'rgba(255,255,255,.42)', metalSh=light?'rgba(20,30,40,.28)':'rgba(0,0,0,.30)';
+    const wood=fam==='contra'
+        ? (light?['#3b1f18','#8a4a36','#5a2c20','#2d150f']:['#2c120d','#7a3b2a','#4d2418','#1f0d09'])      // contrabaixo em madeira avermelhada, como na foto de referência
+        : (light?['#26323d','#51636f','#2c3a46','#1c2630']:['#0a0d10','#39434c','#171c21','#07090b']);   // grenadilla preta
+    const GEO={
+        alto:  {neck:[[[0,8],[0,-48],[-14,-92],[-58,-124]]],                                      nw:[[0,26],[.2,17],[1,14]], mpd:[-.62,-.78], mpl:78,  mpw:[[0,17],[.15,22],[.6,20],[1,8]],
+                bell:[[[0,-6],[0,34],[8,76],[48,84]],[[48,84],[86,92],[104,62],[108,22]]],         mw:118},
+        baixo: {neck:[[[0,8],[0,-72],[-6,-118],[-62,-116]]],                                      nw:[[0,32],[.2,22],[1,17]], mpd:[-.92,-.39], mpl:92, mpw:[[0,20],[.15,26],[.6,23],[1,10]],
+                bell:[[[0,-6],[0,36],[10,80],[56,88]],[[56,88],[100,96],[122,64],[126,18]]],       mw:142},
+        contra:{neck:[[[0,8],[0,-150],[-4,-206],[-70,-210]],[[-70,-210],[-120,-214],[-152,-184],[-154,-132]]], nw:[[0,42],[.15,31],[1,25]], mpd:[-.86,-.5], mpl:116, mpw:[[0,26],[.15,33],[.6,29],[1,12]],
+                bell:[[[0,-6],[0,30],[8,68],[50,76]],[[50,76],[92,84],[114,56],[118,14]]],         mw:150}
+    }[fam];
+    const P=(a,oy)=>a.map(q=>[CX+q[0],oy+q[1]]);
+    c.lineJoin='round'; c.lineCap='round';
+    // ponteira (apoio no chão), atrás da campana
+    c.strokeStyle=edge; c.lineWidth=(fam==='contra'?8:fam==='baixo'?7:6)+2.4; c.beginPath(); c.moveTo(CX-2,yB+20); c.lineTo(CX-2,942); c.stroke();
+    c.strokeStyle=metal; c.lineWidth=(fam==='contra'?8:fam==='baixo'?7:6); c.beginPath(); c.moveTo(CX-2,yB+20); c.lineTo(CX-2,942); c.stroke();
+    c.fillStyle=edge; c.beginPath(); c.ellipse(CX-2,944,(fam==='contra'?15:12),4.5,0,0,Math.PI*2); c.fill();
+    // campana de metal voltada para cima
+    const mw=GEO.mw, bw=[[0,2*tw],[.4,2*tw+4],[.62,2*tw+14],[.8,mw*.72],[.92,mw*.87],[1,mw]];
+    const bell=claTube(c,claChain(GEO.bell.map(q=>P(q,yB))),bw,metal,edge,metalHi,metalSh);
+    const e=bell.S[bell.S.length-1], rot=Math.atan2(e.dx,-e.dy), rx=mw/2, ry=mw/2*.3;
+    c.beginPath(); c.ellipse(e.x,e.y,rx,ry,rot,0,Math.PI*2); c.fillStyle=metal; c.fill(); c.strokeStyle=edge; c.lineWidth=2.5; c.stroke();
+    const ig=c.createRadialGradient(e.x,e.y,2,e.x,e.y,rx);
+    ig.addColorStop(0,light?'#10161b':'#020304'); ig.addColorStop(1,light?'#37444f':'#1b2228');
+    c.beginPath(); c.ellipse(e.x,e.y+1,rx*.86,ry*.72,rot,0,Math.PI*2); c.fillStyle=ig; c.fill(); c.strokeStyle=metalHi; c.lineWidth=1.6; c.stroke();
+    // pescoço (metal) + bocal preto com ligadura
+    const neck=claTube(c,claChain(GEO.neck.map(q=>P(q,yT))),GEO.nw,metal,edge,metalHi,metalSh,-1);
+    claBand(c,neck.at(.34),9,metal,edge);
+    const nE=neck.S[neck.S.length-1], mp=[]; for(let i=0;i<=24;i++){ const t=i/24*GEO.mpl; mp.push([nE.x+GEO.mpd[0]*t,nE.y+GEO.mpd[1]*t]); }
+    const mpt=claTube(c,mp,GEO.mpw,light?'#1d262e':'#0b0e11',edge,'rgba(255,255,255,.2)','rgba(0,0,0,.35)',-1);
+    claBand(c,mpt.at(.06),8,metal,edge);
+    claBand(c,mpt.at(.5),16,metal,edge);
+    c.strokeStyle=light?'#5d6c79':'#55616b'; c.lineWidth=1.3; [.44,.56].forEach(u=>{ const q=mpt.at(u), nx=-q.dy, ny=q.dx; c.beginPath(); c.moveTo(q.x-nx*(q.w+2),q.y-ny*(q.w+2)); c.lineTo(q.x+nx*(q.w+2),q.y+ny*(q.w+2)); c.stroke(); });
+    // corpo: duas seções de madeira unidas por anéis de metal
+    const wg=c.createLinearGradient(CX-tw-4,0,CX+tw+4,0); wg.addColorStop(0,wood[0]); wg.addColorStop(.32,wood[1]); wg.addColorStop(.7,wood[2]); wg.addColorStop(1,wood[3]);
+    c.fillStyle=wg; c.strokeStyle=edge; c.lineWidth=2.5;
+    const poly=Q=>{ c.beginPath(); Q.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])); c.closePath(); c.fill(); c.stroke(); };
+    poly([[CX-tw,yT],[CX+tw,yT],[CX+tw,yJ-4],[CX-tw,yJ-4]]);
+    poly([[CX-tw-1,yJ+4],[CX+tw+1,yJ+4],[CX+tw+1,yB],[CX-tw-1,yB]]);
+    c.fillStyle=metal; [[yT-4,12],[yJ-6,10],[yB-6,12]].forEach(([yy,hh])=>{ c.beginPath(); c.roundRect(CX-tw-5,yy,2*tw+10,hh,3); c.fill(); c.strokeStyle=edge; c.lineWidth=1.6; c.stroke(); });
+    c.globalAlpha=.16; c.fillStyle='#fff'; c.fillRect(CX-tw+6,yT+10,4,yJ-yT-20); c.fillRect(CX-tw+6,yJ+12,4,yB-yJ-22); c.globalAlpha=1;
+    return [e.x,e.y];
+}
+
 const claA={ka:{},fx:[],rip:[],hp:{},lastPw:null,noteT:-1e9,emitT:0,amp:0,raf:0,lastT:0,altA:0,altLast:null};
 const claFX=claA.fx;
 const hexA=a=>Math.max(0,Math.min(255,Math.round(a))).toString(16).padStart(2,'0');
@@ -1743,7 +1840,8 @@ function drawPiano(){
     const act=state.pianoKeys.filter(k=>k.isActive), top=act[act.length-1], ac=top?top.activeColor:'#6fd3e8';
     const pw=top?writtenOf(top.midi):null, down=new Set(top&&CLAF[pw]?CLAF[pw].split(' ').filter(Boolean):[]);
     const ink=light?'#3d5a73':'#9db4c8', s=Math.min(w/549,h/953), ox=(w-549*s)/2, oy=(h-953*s)/2;
-    const K=1.45, CX=330, Y0=235, X=x=>CX+(x-107)*K, Y=y=>Y0+(y-41)*K, TW=25;
+    const G=claGeo(), K=G.K, CX=G.cx, Y0=G.y0, X=x=>CX+(x-107)*K, Y=y=>Y0+(y-41)*K, TW=G.tw;
+    let mouth=[CX,944];   // boca da campana (de onde saem as ondas sonoras)
     const T=(x,y)=>[ox+x*s,oy+y*s];
     // ---- animação: chaves suaves, balanço, nota nova
     const kk=1-Math.pow(0.6,dt); let busy=false;
@@ -1759,6 +1857,7 @@ function drawPiano(){
     c.save(); c.translate(CX,520+bob); c.rotate(sway); c.translate(-CX,-520);
     const edge=light?'#26323d':'#07090b', silver=light?'#8895a1':'#b7c2cc';
     c.lineJoin='round'; c.lineCap='round';
+    if(G.fam!=='cl'){ mouth=claBigBody(c,G,CX,light); } else {
     const bg=c.createLinearGradient(CX-34,0,CX+34,0); bg.addColorStop(0,light?'#26323d':'#0a0d10'); bg.addColorStop(0.32,light?'#51636f':'#39434c'); bg.addColorStop(0.7,light?'#2c3a46':'#171c21'); bg.addColorStop(1,light?'#1c2630':'#07090b');
     c.fillStyle=bg; c.strokeStyle=edge; c.lineWidth=2.5;
     const poly=P=>{ c.beginPath(); P.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])); c.closePath(); c.fill(); c.stroke(); };
@@ -1775,12 +1874,13 @@ function drawPiano(){
     c.beginPath(); c.roundRect(CX-62,932,124,8,4); c.fill();
     // brilho de madeira
     c.globalAlpha=0.16; c.fillStyle='#fff'; c.fillRect(CX-TW+6,184,4,332); c.fillRect(CX-TW+6,530,4,296); c.globalAlpha=1;
+    }
     // suporte do polegar (liga a chave de registro/polegar ao corpo)
     c.fillStyle=light?'#9aa6b1':'#aab4bd'; c.strokeStyle=edge; c.lineWidth=1.6; c.beginPath(); c.roundRect(X(63),Y(86)-5,CX-TW+4-X(63),10,5); c.fill(); c.stroke();
     // chaves, as apertadas por último
     const keys=CLAK.slice().sort((a,b)=>(claA.ka[a[0]]||0)-(claA.ka[b[0]]||0)), pos=[];
     keys.forEach(k=>{
-        const id=k[0], a=claA.ka[id]||0, hand=k[1], hc=hand==='E'?'#ef5350':'#43a047', hl=hand==='E'?'#ffb3b0':'#b9e8bc', sc=1-0.1*a*(k[2]==='r'?1:0);
+        const id=k[0], a=claA.ka[id]||0, hand=k[1], hc=hand==='E'?'#ef5350':'#43a047', hl=hand==='E'?'#ffb3b0':'#b9e8bc', sc=G.ks*(1-0.1*a*(k[2]==='r'?1:0));
         if(k[2]!=='d'){
             const p0=k[3][0], cx=p0[0]==='e'?p0[1]:p0[1][0][0], cy=p0[0]==='e'?p0[2]:p0[1][0][1];
             if(a>0.35&&!claA.hp[id]){ claA.hp[id]=1; const q=T(X(cx),Y(cy)); claA.rip.push({x:q[0],y:q[1],r:6*s,l:1,col:hc,g:s}); }
@@ -1816,7 +1916,7 @@ function drawPiano(){
     if(claA.amp>0.02){
         c.save(); c.translate(ox,oy); c.scale(s,s);
         for(let q=0;q<3;q++){ const ph=((now/1000)*0.9+q/3)%1, rr=30+ph*70;
-            c.strokeStyle=ac+hexA((1-ph)*120*claA.amp); c.lineWidth=4*(1-ph)+1; c.beginPath(); c.arc(CX,944,rr,Math.PI*1.1,Math.PI*1.9); c.stroke(); }
+            c.strokeStyle=ac+hexA((1-ph)*120*claA.amp); c.lineWidth=4*(1-ph)+1; c.beginPath(); c.arc(mouth[0],G.fam==='cl'?944:mouth[1]-6,rr,Math.PI*1.1,Math.PI*1.9); c.stroke(); }
         c.restore();
     }
     // ---- partículas musicais saindo das chaves pressionadas + ondulações
@@ -1844,8 +1944,10 @@ window.addEventListener('DOMContentLoaded',()=>{
     const box=pianoCanvas.parentElement; if(getComputedStyle(box).position==='static') box.style.position='relative';
     const sel=document.createElement('select'); sel.id='claType'; sel.setAttribute('aria-label','Tipo de clarinete');
     sel.style.cssText='position:absolute;top:8px;right:8px;z-index:5;background:rgba(5,10,16,.7);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:6px 8px;font:600 13px Inter,sans-serif;max-width:55%';
-    Object.entries(CLATYPES).forEach(([k,v])=>{ const o=document.createElement('option'); o.value=k; o.textContent=v.n; if(k===claType) o.selected=true; sel.appendChild(o); });
-    sel.addEventListener('change',()=>{ claType=sel.value; try{localStorage.setItem('claType',claType);}catch(e){} if(state.midiLoaded) claRefresh(); else drawPiano(); });
+    const grp=(label,keys)=>{ const g=document.createElement('optgroup'); g.label=label;
+        keys.forEach(k=>{ const v=CLATYPES[k], o=document.createElement('option'); o.value=k; o.textContent=v.n; o.title=v.desc; if(k===claType) o.selected=true; g.appendChild(o); }); sel.appendChild(g); };
+    grp('Clarinetes',['sib','la','mib','do']); grp('Clarones (família grave)',['alto','baixo','contra']);
+    sel.addEventListener('change',()=>{ claType=sel.value; sel.title=(CLATYPES[claType]||{}).desc||''; try{localStorage.setItem('claType',claType);}catch(e){} if(state.midiLoaded) claRefresh(); else drawPiano(); });
     box.appendChild(sel);
 });
 
@@ -3506,7 +3608,7 @@ function pbBuildScore(opts){
         svgs.push(s); page=s;
         if(pageNo===1){
             pbEl(page,'text',{x:W/2,y:70,'text-anchor':'middle','font-family':'Georgia,Times New Roman,serif','font-size':28,'font-weight':'bold',fill:'#111'},title||'Sem título');
-            pbEl(page,'text',{x:MX,y:96,'font-family':'Georgia,serif','font-size':12.5,'font-style':'italic',fill:'#555'},FH?(INSTR[CUR].name+' ('+({2:'escrito um tom acima do som',3:'escrito uma terça menor acima do som','-3':'escrito uma terça menor abaixo do som',0:'escrito como soa'}[(CLATYPES[claType]||{t:0}).t]||'')+') — desenho das chaves sob as notas (colorido = apertado: vermelho mão esquerda, verde mão direita)'):INSTR[CUR].name);
+            pbEl(page,'text',{x:MX,y:96,'font-family':'Georgia,serif','font-size':12.5,'font-style':'italic',fill:'#555'},FH?(INSTR[CUR].name+' ('+((CLATYPES[claType]||{}).desc||'')+') — desenho das chaves sob as notas (colorido = apertado: vermelho mão esquerda, verde mão direita)'):INSTR[CUR].name);
             pbEl(page,'ellipse',{cx:MX+5,cy:120,rx:4.6,ry:3.4,transform:'rotate(-20 '+(MX+5)+' 120)',fill:'#111'});
             pbEl(page,'line',{x1:MX+9.2,y1:119,x2:MX+9.2,y2:105,stroke:'#111','stroke-width':1.3});
             pbEl(page,'text',{x:MX+18,y:120,'font-family':'Arial,Helvetica,sans-serif','font-size':14,fill:'#111'},'= '+bpm);
@@ -3705,7 +3807,7 @@ function pbBuildScore(opts){
                     if(ev.rest||!ev.notes.length) return;
                     const h=ev.notes[ev.notes.length-1];            // nota mais aguda do acorde (a melodia)
                     if(h.tieIn) return;                              // continuação de ligadura: não toca de novo
-                    let w=h.midi; while(w>96) w-=12; while(w<52) w+=12;   // a nota escrita já vem transposta; só ajusta ao alcance da tabela
+                    let w=h.midi; const whi=(CLATYPES[claType]||{}).hi||96; while(w>whi) w-=12; while(w<52) w+=12;   // a nota escrita já vem transposta; só ajusta ao alcance da tabela
                     const dn=new Set((CLAF[w]||'').split(' ').filter(Boolean));
                     const cx=X(ev), nx=ei+1<evs.length?X(evs[ei+1]):null;
                     const sc=nx!==null&&nx>cx?Math.max(.55,Math.min(1,(nx-cx)/(CW+4))):1;
@@ -3846,7 +3948,7 @@ function cbScoreNotes(src){
     return src.map(n=>{
         const a=cbBeatPos(n.startTime)-p0+pk, b=cbBeatPos(n.endTime)-p0+pk;
         const beat=1+Math.max(0,Math.round(a/q))*q, end=1+Math.max(0,Math.round(b/q))*q;
-        return {midi:Math.max(21,Math.min(108,n.m0+(state.octSet.has(n.track||0)?12:0)+tr)), beat, duration:Math.max(q,end-beat),
+        return {midi:Math.max(21,Math.min(108,claFit(n.m0+(state.octSet.has(n.track||0)?12:0))+tr)), beat, duration:Math.max(q,end-beat),
             velocity:90, voice:Math.max(0,ids.indexOf(n.track||0)), accidental:0,dotted:false,dotted2:false,tied:false,articulations:[],t0:n.startTime,t1:n.endTime};
     });
 }
