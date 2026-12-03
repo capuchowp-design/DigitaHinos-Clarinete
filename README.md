@@ -42,3 +42,10 @@ Actions → **Gerar APK e AAB (Clarinete)** → Run workflow:
 
 ## Ícones
 Web/PWA na raiz (`icon-*.png`, `icon-maskable-*.png`); Android adaptativo gerado no build a partir de `icon-512x512.png`, `icon-foreground.png` e `icon-background.png`; ficha da Play em `design/icone-playstore-512.png`.
+
+## Estilo Normal × Floreado
+Botão **🎼 Normal / 💃 Floreado** no Hinário e na barra de vozes.
+- **Normal**: 4 vozes, pasta `hinos/`.
+- **Floreado**: 2 vozes (Soprano + Baixo), pasta `hinos-floreado/` (mesmos nomes `001.mxl`…`480.mxl`; o índice dos hinos é o mesmo). O baixo é o da tuba (oitava mais grave).
+  Ao escolher a voz **Baixo**, o app troca para o clarone baixo (o contrabaixo toca na mesma oitava da tuba); ao escolher **Soprano**, volta ao clarinete.
+  No floreado o contrabaixo não ganha a oitava extra do modo Normal (já fica na oitava da tuba).

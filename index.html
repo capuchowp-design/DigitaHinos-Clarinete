@@ -377,6 +377,11 @@
                 .voice-bar { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; padding:6px 12px; background:var(--bg-controls); border-top:1px solid var(--border-main); flex-shrink:0; }
                 .voice-bar[hidden] { display:none; }
                 .voice-bar .vb-label { font-size:11px; color:var(--text-muted); margin-right:2px; }
+                .est-seg { display:inline-flex; border:1px solid var(--border-btn); border-radius:10px; overflow:hidden; flex:none; }
+                .est-seg button { background:var(--bg-btn); color:var(--text-main); border:0; padding:8px 10px; font:600 12.5px Inter,sans-serif; cursor:pointer; white-space:nowrap; }
+                .est-seg button.on { background:#6fd3e8; color:#06232b; }
+                .est-modal { align-self:flex-start; margin-bottom:6px; }
+                .est-hint { font-size:11px; color:var(--text-muted); margin-bottom:9px; }
                 .voice-chip { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:16px; border:1px solid var(--border-btn); background:var(--bg-btn); color:var(--text-muted); font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; min-height:32px; font-family:inherit; }
                 .voice-chip .dot { width:9px; height:9px; border-radius:50%; background:var(--vc,#888); opacity:.35; transition:opacity .15s; }
                 .voice-chip.on { color:var(--text-main); border-color:var(--vc,#fcad2a); background:var(--bg-btn-hover); box-shadow:0 0 0 1px var(--vc,#fcad2a) inset; }
@@ -552,6 +557,7 @@
     <div class="voice-bar" id="voiceBar" hidden>
         <span class="vb-label">Selecionar voz:</span>
         <select id="voiceSelect" aria-label="Selecionar voz" style="background:var(--bg-btn);color:var(--text-main);border:1px solid var(--border-btn);border-radius:10px;padding:8px 10px;font:600 13px Inter,sans-serif;max-width:70vw"></select>
+        <div class="est-seg" title="Estilo do arranjo"><button data-est="normal">🎼 Normal</button><button data-est="floreado">💃 Floreado</button></div>
     </div>
     <div class="controls-bar">
         <div class="transport-group">
@@ -746,6 +752,8 @@
   <div class="hn-sheet">
     <div class="hn-head"><h2>🎵 Hinário</h2><button class="hn-x" id="hnClose" aria-label="Fechar">✕</button></div>
     <div class="hn-body">
+      <div class="est-seg est-modal" title="Estilo do arranjo"><button data-est="normal">🎼 Normal</button><button data-est="floreado">💃 Floreado</button></div>
+      <div class="est-hint">Floreado: soprano + baixo (na oitava da tuba) em estilo mais dançante, 2 vozes</div>
       <input type="search" class="hn-search" id="hnSearch" placeholder="Buscar por número ou título" autocomplete="off">
       <ul id="hnList"><li class="empty">Carregando…</li></ul>
     </div>
@@ -1382,6 +1390,7 @@ function loadMidiFile(file){
 }
 
 async function applyNotes(notes, duration, names){
+    state.fl=!!state.flPending; state.flPending=false;   // arranjo floreado só quando vem da biblioteca (loadHymn)
     state.hinoN=null;                       // só vale para hino da biblioteca (loadHymn marca depois)
     notes.forEach(n=>{ n.color=gc(n.track||0); });
     notes.forEach(n=>{ n.m0=n.midi; }); state.allNotes=notes; state.octSet=new Set(); buildVoiceBar(notes,names);
@@ -1415,17 +1424,17 @@ function buildVoiceBar(notes,names){
         const v=sel.value;
         if(v==='all'){ state.voiceSel=new Set(tracks); state.octSet=new Set(); }
         else { const t=+v.slice(1); state.voiceSel=new Set([t]); state.octSet=v[0]==='o'?new Set([t]):new Set(); }
-        claRefresh();
+        if(!claAutoInst()) claRefresh();
     };
     sel.value=tracks.length>1?'all':'v'+tracks[0]; bar.hidden=false; claSyncOct();
 }
 function setVoiceSel(list){
     state.voiceSel=new Set(list); state.octSet=new Set();
-    refreshVoiceBar(); claRefresh();
+    refreshVoiceBar(); if(!claAutoInst()) claRefresh();
 }
 // notas que tocam = vozes escolhidas, com 8ª acima onde pedido, e SEMPRE dentro do alcance do clarinete:
 // a nota que soa é a mesma que a digitação mostrada (nota fora do alcance sobe/desce de oitava)
-function claFit(m){ const T=CLATYPES[claType], t=T.t, hi=T.hi||96; m+=(T.sh||0); let w=m+t; while(w>hi){ m-=12; w-=12; } while(w<52){ m+=12; w+=12; } return m; }
+function claFit(m){ const T=CLATYPES[claType], t=T.t, hi=T.hi||96; if(!state.fl) m+=(T.sh||0); let w=m+t; while(w>hi){ m-=12; w-=12; } while(w<52){ m+=12; w+=12; } return m; }
 // +1 oitava só vale para o clarinete; os clarones não alcançam essa altura
 function claOct(t){ return state.octSet.has(t)&&claGeo().fam==='cl'?12:0; }
 function claSyncOct(){
@@ -1679,6 +1688,22 @@ const CLATYPES={
  'contra':{n:'Clarone contrabaixo em Si♭',t:26,fam:'contra',hi:91,sh:-12,desc:'escrito duas oitavas e uma segunda maior acima do som (soa uma oitava abaixo do clarone baixo)'}
 };
 let claType='sib'; try{ const v=localStorage.getItem('claType'); if(CLATYPES[v]) claType=v; }catch(e){}
+let claLastCl=CLATYPES[claType].fam==='cl'?claType:'sib';   // último clarinete escolhido (volta para ele no soprano do floreado)
+function claSetType(t,persist){
+    if(!CLATYPES[t]) return; claType=t; if(CLATYPES[t].fam==='cl') claLastCl=t;
+    const sel=document.getElementById('claType'); if(sel){ sel.value=t; sel.title=CLATYPES[t].desc||''; }
+    claSyncOct(); if(persist){ try{localStorage.setItem('claType',t);}catch(e){} }
+    if(state.midiLoaded) claRefresh(); else drawPiano();
+}
+// Floreado: voz do baixo pede um clarone (o clarinete não alcança a oitava da tuba); voz do soprano volta ao clarinete
+function claAutoInst(){
+    if(!state.fl||state.voiceSel.size!==1) return false;
+    const v=state.voiceList.find(x=>state.voiceSel.has(x.track)); if(!v) return false;
+    const fam=claGeo().fam;
+    if(v.name==='Baixo'&&fam==='cl'){ claSetType('baixo',false); toast('Floreado: baixo no clarone baixo · para a oitava da tuba, escolha o contrabaixo'); return true; }
+    if(v.name==='Soprano'&&fam!=='cl'){ claSetType(claLastCl,false); toast('Floreado: soprano no '+CLATYPES[claLastCl].n); return true; }
+    return false;
+}
 
 // Chaves desenhadas junto ao corpo, no mesmo desenho da tabela de digitação (unidades do diagrama; eixo do tubo em x=107).
 // [id, mão (E=vermelho / D=verde), tipo ('r'=aro de orifício, 'k'=chave/alavanca, 'd'=só decoração), peças]
@@ -1957,7 +1982,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     const grp=(label,keys)=>{ const g=document.createElement('optgroup'); g.label=label;
         keys.forEach(k=>{ const v=CLATYPES[k], o=document.createElement('option'); o.value=k; o.textContent=v.n; o.title=v.desc; if(k===claType) o.selected=true; g.appendChild(o); }); sel.appendChild(g); };
     grp('Clarinetes',['sib','la','mib','do']); grp('Clarones (família grave)',['alto','baixo','contra']);
-    sel.addEventListener('change',()=>{ claType=sel.value; sel.title=(CLATYPES[claType]||{}).desc||''; claSyncOct(); try{localStorage.setItem('claType',claType);}catch(e){} if(state.midiLoaded) claRefresh(); else drawPiano(); });
+    sel.addEventListener('change',()=>claSetType(sel.value,true));
     box.appendChild(sel);
 });
 
@@ -2227,21 +2252,31 @@ document.getElementById('proClose').addEventListener('click',proClose);
 document.getElementById('mPro').addEventListener('click',e=>{ if(e.target.id==='mPro') proClose(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') proClose(); });
 proInit();
+// Estilo do arranjo: 'normal' (4 vozes, pasta hinos/) ou 'floreado' (soprano + baixo, pasta hinos-floreado/)
+let hinoStyle='normal'; try{ if(localStorage.getItem('dhEstilo')==='floreado') hinoStyle='floreado'; }catch(e){}
+function setEstilo(e,reload){
+    if(e!=='normal'&&e!=='floreado') return; hinoStyle=e; try{ localStorage.setItem('dhEstilo',e); }catch(_){}
+    document.querySelectorAll('.est-seg button').forEach(b=>b.classList.toggle('on',b.dataset.est===e));
+    if(reload&&state.hinoN!=null&&!!state.fl!==(e==='floreado')){ const h=HYMN_INDEX.find(x=>x.n===state.hinoN); if(h) loadHymn(h); }
+}
+document.querySelectorAll('.est-seg button').forEach(b=>b.addEventListener('click',()=>setEstilo(b.dataset.est,!b.closest('.est-modal'))));
+setEstilo(hinoStyle,false);
 async function loadHymn(h){
     loadingOverlay.classList.add('active');
+    const fl=hinoStyle==='floreado';
     try{
-        const r=await fetch('hinos/'+h.file);
-        if(r.status===404){ toast('O hino '+h.file+' ainda não foi enviado para a pasta hinos do GitHub'); loadingOverlay.classList.remove('active'); return; }
+        const r=await fetch((fl?'hinos-floreado/':'hinos/')+h.file);
+        if(r.status===404){ toast('O hino '+h.file+' ainda não foi enviado para a pasta '+(fl?'hinos-floreado':'hinos')+' do GitHub'); loadingOverlay.classList.remove('active'); return; }
         if(!r.ok) throw new Error('http '+r.status);
         const parsed=await parseScoreFile(await r.arrayBuffer());
         if(!parsed.notes.length) throw new Error('Nenhuma nota encontrada');
         if(state.isPlaying) stopPlayback();
         speedSelect.value='1'; state.speed=1;
-        cbSetMeta(parsed); await applyNotes(parsed.notes,parsed.duration,parsed.names);
-        fileNameEl.textContent=String(h.n).padStart(3,'0')+' · '+h.title;
+        state.flPending=fl; cbSetMeta(parsed); await applyNotes(parsed.notes,parsed.duration,parsed.names);
+        fileNameEl.textContent=String(h.n).padStart(3,'0')+' · '+h.title+(fl?' · Floreado':'');
         state.hinoN=h.n; updateUI();
         closeHinos(); switchView('player');
-        toast(String(h.n).padStart(3,'0')+' · '+h.title,'success');
+        toast(String(h.n).padStart(3,'0')+' · '+h.title+(fl?' · Floreado':''),'success');
         if(proLimit()<Infinity) setTimeout(()=>toast('Prévia de '+PRO_CFG.previewSec+' s · hinos 1 a '+PRO_CFG.freeHinos+' são completos · toque em ⭐ Pro para liberar tudo'),600);
     }catch(err){ console.error(err); toast('Não foi possível abrir este hino'); }
     loadingOverlay.classList.remove('active');
