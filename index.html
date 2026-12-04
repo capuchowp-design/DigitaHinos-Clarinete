@@ -380,6 +380,9 @@
                 .est-seg { display:inline-flex; border:1px solid var(--border-btn); border-radius:10px; overflow:hidden; flex:none; }
                 .est-seg button { background:var(--bg-btn); color:var(--text-main); border:0; padding:8px 10px; font:600 12.5px Inter,sans-serif; cursor:pointer; white-space:nowrap; }
                 .est-seg button.on { background:#6fd3e8; color:#06232b; }
+                .tuba-btn { background:var(--bg-btn); color:var(--text-muted); border:1px solid var(--border-btn); border-radius:10px; padding:8px 10px; font:600 12.5px Inter,sans-serif; cursor:pointer; }
+                .tuba-btn[hidden] { display:none; }
+                .tuba-btn.on { background:#e8b84a; color:#2b1d02; border-color:#e8b84a; }
                 .est-modal { align-self:flex-start; margin-bottom:6px; }
                 .est-hint { font-size:11px; color:var(--text-muted); margin-bottom:9px; }
                 .voice-chip { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:16px; border:1px solid var(--border-btn); background:var(--bg-btn); color:var(--text-muted); font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; min-height:32px; font-family:inherit; }
@@ -522,7 +525,7 @@
                         Instalar App
                     </button>
                 </div>
-                <div class="credits">Amostras de clarinete: tonejs-instruments (nbrosowsky, CC BY 3.0) · Áudio: Tone.js (MIT) · Fonte: Inter (OFL)</div>
+                <div class="credits">Amostras de clarinete e tuba: tonejs-instruments (nbrosowsky, CC BY 3.0) · Áudio: Tone.js (MIT) · Fonte: Inter (OFL)</div>
             </div>
 
             <!--PIX-START-->
@@ -558,6 +561,7 @@
         <span class="vb-label">Selecionar voz:</span>
         <select id="voiceSelect" aria-label="Selecionar voz" style="background:var(--bg-btn);color:var(--text-main);border:1px solid var(--border-btn);border-radius:10px;padding:8px 10px;font:600 13px Inter,sans-serif;max-width:70vw"></select>
         <div class="est-seg" title="Estilo do arranjo"><button data-est="normal">🎼 Normal</button><button data-est="floreado">💃 Floreado</button></div>
+        <button id="tubaBtn" class="tuba-btn on" type="button" hidden title="Baixo automático com som de tuba">🎺 Tuba</button>
     </div>
     <div class="controls-bar">
         <div class="transport-group">
@@ -753,7 +757,7 @@
     <div class="hn-head"><h2>🎵 Hinário</h2><button class="hn-x" id="hnClose" aria-label="Fechar">✕</button></div>
     <div class="hn-body">
       <div class="est-seg est-modal" title="Estilo do arranjo"><button data-est="normal">🎼 Normal</button><button data-est="floreado">💃 Floreado</button></div>
-      <div class="est-hint">Floreado: soprano + baixo (na oitava da tuba) em estilo mais dançante, 2 vozes</div>
+      <div class="est-hint">Floreado: o clarinete toca o soprano em estilo mais dançante e o baixo entra sozinho, com som de tuba (só clarinetes)</div>
       <input type="search" class="hn-search" id="hnSearch" placeholder="Buscar por número ou título" autocomplete="off">
       <ul id="hnList"><li class="empty">Carregando…</li></ul>
     </div>
@@ -1283,6 +1287,53 @@ function setSynthBadge(mode){
 function applyVolume(){
     const db=Tone.gainToDb(Math.max(0.0001,state.volume));
     [state.piano,state.synth].forEach(n=>{ try{ if(n) n.volume.value=db; }catch(e){} });
+    try{ if(state.tuba) state.tuba.volume.value=db-2; }catch(e){}   // tuba de fundo um pouco abaixo do clarinete
+}
+// ---- tuba (baixo do arranjo floreado): amostras em samples/tuba/ (tonejs-instruments, CC-BY 3.0); internet como reserva ----
+const TUBA_SOURCES=['./samples/tuba/','https://nbrosowsky.github.io/tonejs-instruments/samples/tuba/','https://cdn.jsdelivr.net/gh/nbrosowsky/tonejs-instruments@master/samples/tuba/'];
+async function tubaUrls(base){
+    const u={};
+    if(!/^https?:/i.test(base)){
+        const r=await fetch(base+'index.json',{cache:'no-cache'}); if(!r.ok) throw new Error('sem tuba local');
+        (await r.json()).forEach(n=>{ u[n.replace('s','#')]=n+'.mp3'; });
+    } else {
+        const names=[]; for(let o=0;o<=5;o++) ['C','Cs','D','Ds','E','F','Fs','G','Gs','A','As','B'].forEach(n=>names.push(n+o));
+        const ok=await Promise.all(names.map(n=>fetch(base+n+'.mp3',{method:'HEAD'}).then(r=>r.ok?n:null).catch(()=>null)));
+        ok.filter(Boolean).forEach(n=>{ u[n.replace('s','#')]=n+'.mp3'; });
+    }
+    if(Object.keys(u).length<3) throw new Error('poucas amostras de tuba');
+    return u;
+}
+let tubaPromise=null;
+function initTuba(){
+    if(tubaPromise) return tubaPromise;
+    tubaPromise=(async()=>{
+        let out; try{ out=await getOutChain(); }catch(e){ out=Tone.getDestination(); }
+        for(const base of TUBA_SOURCES){
+            try{
+                const urls=await tubaUrls(base);
+                const smp=await new Promise((res,rej)=>{ let done=false; const t=setTimeout(()=>{ if(!done){ done=true; rej(new Error('timeout')); } },45000); let sm;
+                    try{ sm=new Tone.Sampler({urls,baseUrl:base,release:.5,
+                        onload:()=>{ if(done){ try{sm.dispose();}catch(e){} return; } done=true; clearTimeout(t); res(sm); },
+                        onerror:e=>{ if(!done){ done=true; clearTimeout(t); rej(e||new Error('erro')); } }}).connect(out); }
+                    catch(e){ if(!done){ done=true; clearTimeout(t); rej(e); } } });
+                state.tuba=smp; applyVolume(); return true;
+            }catch(e){}
+        }
+        tubaPromise=null; return false;
+    })();
+    return tubaPromise;
+}
+// botão "Tuba" e lista de instrumentos conforme o estilo (floreado = só clarinetes; tuba de fundo ligável)
+function claSyncFl(){
+    const fl=hinoStyle==='floreado';
+    const sel=document.getElementById('claType');
+    if(sel){ const gs=sel.querySelectorAll('optgroup'); if(gs[1]){ gs[1].disabled=fl; gs[1].label=fl?'Clarones (só no estilo Normal)':'Clarones (família grave)'; gs[1].querySelectorAll('option').forEach(o=>o.disabled=fl); } }
+    const tb=document.getElementById('tubaBtn'); if(tb){ tb.hidden=!state.fl; tb.classList.toggle('on',state.tubaOn!==false); }
+}
+function setTuba(on){
+    state.tubaOn=on; claSyncFl();
+    if(state.isPlaying){ const cp=state.currentTime; pausePlayback(); state.pausedAt=cp; startPlayback(); }
 }
 // cadeia de saída compartilhada: instrumento → reverb leve → limitador → alto-falante
 let outChain=null;
@@ -1391,6 +1442,14 @@ function loadMidiFile(file){
 
 async function applyNotes(notes, duration, names){
     state.fl=!!state.flPending; state.flPending=false;   // arranjo floreado só quando vem da biblioteca (loadHymn)
+    state.bg=[];
+    if(state.fl){   // floreado: o clarinete toca o SOPRANO; o BAIXO vira acompanhamento automático (som de tuba), fora da tela e da partitura
+        const trs=[...new Set(notes.map(n=>n.track||0))].sort((a,b)=>a-b);
+        let bt=trs.filter(t=>names&&names[t]==='Baixo'); if(!bt.length&&trs.length>1) bt=[trs[trs.length-1]];
+        if(bt.length){ state.bg=notes.filter(n=>bt.includes(n.track||0)).sort((a,b)=>a.startTime-b.startTime); notes=notes.filter(n=>!bt.includes(n.track||0)); }
+        initTuba().catch(()=>{});
+    }
+    claSyncFl();
     state.hinoN=null;                       // só vale para hino da biblioteca (loadHymn marca depois)
     notes.forEach(n=>{ n.color=gc(n.track||0); });
     notes.forEach(n=>{ n.m0=n.midi; }); state.allNotes=notes; state.octSet=new Set(); buildVoiceBar(notes,names);
@@ -1424,13 +1483,13 @@ function buildVoiceBar(notes,names){
         const v=sel.value;
         if(v==='all'){ state.voiceSel=new Set(tracks); state.octSet=new Set(); }
         else { const t=+v.slice(1); state.voiceSel=new Set([t]); state.octSet=v[0]==='o'?new Set([t]):new Set(); }
-        if(!claAutoInst()) claRefresh();
+        claRefresh();
     };
     sel.value=tracks.length>1?'all':'v'+tracks[0]; bar.hidden=false; claSyncOct();
 }
 function setVoiceSel(list){
     state.voiceSel=new Set(list); state.octSet=new Set();
-    refreshVoiceBar(); if(!claAutoInst()) claRefresh();
+    refreshVoiceBar(); claRefresh();
 }
 // notas que tocam = vozes escolhidas, com 8ª acima onde pedido, e SEMPRE dentro do alcance do clarinete:
 // a nota que soa é a mesma que a digitação mostrada (nota fora do alcance sobe/desce de oitava)
@@ -1438,9 +1497,9 @@ function claFit(m){ const T=CLATYPES[claType], t=T.t, hi=T.hi||96; if(!state.fl)
 // +1 oitava só vale para o clarinete; os clarones não alcançam essa altura
 function claOct(t){ return state.octSet.has(t)&&claGeo().fam==='cl'?12:0; }
 function claSyncOct(){
-    const sel=document.getElementById('voiceSelect'); if(!sel||!state.voiceList) return;
+    const sel=document.getElementById('voiceSelect'); if(!sel||!state.voiceList||!state.voiceList.length) return;
     const off=claGeo().fam!=='cl';
-    if(off&&state.octSet.size){ state.octSet=new Set(); refreshVoiceBar(); }
+    if(off&&state.octSet&&state.octSet.size){ state.octSet=new Set(); refreshVoiceBar(); }
     [...sel.options].forEach(o=>{ if(o.value[0]!=='o') return; const v=state.voiceList.find(x=>x.track===+o.value.slice(1)); if(!v) return;
         o.disabled=off; o.textContent=v.name+(off?' (+1 oitava: indisponível no clarone)':' (+1 oitava)'); });
 }
@@ -1477,6 +1536,7 @@ async function startPlayback(){
     if(!state.midiLoaded) return;
     await Tone.start();
     if(!state.samplerReady) await initSampler();
+    if(state.bg&&state.bg.length&&state.tubaOn!==false&&!state.tuba) await Promise.race([initTuba(),new Promise(r=>setTimeout(r,4000))]);
 
     if(state.isPlaying){ pausePlayback(); return; }
 
@@ -1492,6 +1552,8 @@ async function startPlayback(){
     const spd=state.speed;
     const list=state.notes.filter(note=>!(note.startTime<offset||note.startTime>=proLimit()))
                           .sort((a,b)=>a.startTime-b.startTime);
+    const bgl=(state.fl&&state.bg&&state.bg.length&&state.tubaOn!==false)?state.bg.filter(note=>!(note.startTime<offset||note.startTime>=proLimit())):[];
+    let bi=0;
     const rc=Tone.getContext();
     _T0=rc.currentTime+0.15;
     let idx=0;
@@ -1509,6 +1571,14 @@ async function startPlayback(){
             D.sched++;
             try{ state.sampler.triggerAttackRelease(nname(n.midi), dur, at, n.velocity); }catch(e){}
         }
+        while(bi<bgl.length){   // baixo automático (tuba; sem a tuba carregada usa o clarinete)
+            const n=bgl[bi]; let at=_T0+(n.startTime-offset)/spd;
+            if(at>horizon) break;
+            bi++;
+            const dur=Math.max(0.08,n.duration/spd);
+            if(at<now+0.01){ if(now-at>0.5) continue; at=now+0.01; }
+            try{ (state.tuba||state.sampler).triggerAttackRelease(nname(n.midi), dur, at, Math.min(1,(n.velocity||0.8)*0.95)); }catch(e){}
+        }
     };
     pump();
     _sched=setInterval(pump,120);
@@ -1524,6 +1594,7 @@ function clearAudio(){
     if(state.sampler&&state.samplerReady){
         try{ if(state.sampler.releaseAll) state.sampler.releaseAll(); }catch(e){}
     }
+    try{ if(state.tuba) state.tuba.releaseAll(); }catch(e){}
 }
 
 function pausePlayback(){
@@ -1695,15 +1766,7 @@ function claSetType(t,persist){
     claSyncOct(); if(persist){ try{localStorage.setItem('claType',t);}catch(e){} }
     if(state.midiLoaded) claRefresh(); else drawPiano();
 }
-// Floreado: voz do baixo pede um clarone (o clarinete não alcança a oitava da tuba); voz do soprano volta ao clarinete
-function claAutoInst(){
-    if(!state.fl||state.voiceSel.size!==1) return false;
-    const v=state.voiceList.find(x=>state.voiceSel.has(x.track)); if(!v) return false;
-    const fam=claGeo().fam;
-    if(v.name==='Baixo'&&fam==='cl'){ claSetType('baixo',false); toast('Floreado: baixo no clarone baixo · para a oitava da tuba, escolha o contrabaixo'); return true; }
-    if(v.name==='Soprano'&&fam!=='cl'){ claSetType(claLastCl,false); toast('Floreado: soprano no '+CLATYPES[claLastCl].n); return true; }
-    return false;
-}
+
 
 // Chaves desenhadas junto ao corpo, no mesmo desenho da tabela de digitação (unidades do diagrama; eixo do tubo em x=107).
 // [id, mão (E=vermelho / D=verde), tipo ('r'=aro de orifício, 'k'=chave/alavanca, 'd'=só decoração), peças]
@@ -1981,7 +2044,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     sel.style.cssText='position:absolute;top:8px;right:8px;z-index:5;background:rgba(5,10,16,.7);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:6px 8px;font:600 13px Inter,sans-serif;max-width:55%';
     const grp=(label,keys)=>{ const g=document.createElement('optgroup'); g.label=label;
         keys.forEach(k=>{ const v=CLATYPES[k], o=document.createElement('option'); o.value=k; o.textContent=v.n; o.title=v.desc; if(k===claType) o.selected=true; g.appendChild(o); }); sel.appendChild(g); };
-    grp('Clarinetes',['sib','la','mib','do']); grp('Clarones (família grave)',['alto','baixo','contra']);
+    grp('Clarinetes',['sib','la','mib','do']); grp('Clarones (família grave)',['alto','baixo','contra']); setTimeout(claSyncFl,0);
     sel.addEventListener('change',()=>claSetType(sel.value,true));
     box.appendChild(sel);
 });
@@ -2256,11 +2319,15 @@ proInit();
 let hinoStyle='normal'; try{ if(localStorage.getItem('dhEstilo')==='floreado') hinoStyle='floreado'; }catch(e){}
 function setEstilo(e,reload){
     if(e!=='normal'&&e!=='floreado') return; hinoStyle=e; try{ localStorage.setItem('dhEstilo',e); }catch(_){}
+    if(e==='floreado'&&CLATYPES[claType].fam!=='cl') claSetType(claLastCl,false);   // floreado: só clarinetes
+    if(e==='normal'){ try{ const v=localStorage.getItem('claType'); if(CLATYPES[v]&&v!==claType) claSetType(v,false); }catch(_){} }   // volta ao instrumento que o músico tinha escolhido
+    claSyncFl();
     document.querySelectorAll('.est-seg button').forEach(b=>b.classList.toggle('on',b.dataset.est===e));
     if(reload&&state.hinoN!=null&&!!state.fl!==(e==='floreado')){ const h=HYMN_INDEX.find(x=>x.n===state.hinoN); if(h) loadHymn(h); }
 }
 document.querySelectorAll('.est-seg button').forEach(b=>b.addEventListener('click',()=>setEstilo(b.dataset.est,!b.closest('.est-modal'))));
 setEstilo(hinoStyle,false);
+document.getElementById('tubaBtn').addEventListener('click',()=>setTuba(state.tubaOn===false));
 async function loadHymn(h){
     loadingOverlay.classList.add('active');
     const fl=hinoStyle==='floreado';

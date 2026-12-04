@@ -45,7 +45,6 @@ Web/PWA na raiz (`icon-*.png`, `icon-maskable-*.png`); Android adaptativo gerado
 
 ## Estilo Normal × Floreado
 Botão **🎼 Normal / 💃 Floreado** no Hinário e na barra de vozes.
-- **Normal**: 4 vozes, pasta `hinos/`.
-- **Floreado**: 2 vozes (Soprano + Baixo), pasta `hinos-floreado/` (mesmos nomes `001.mxl`…`480.mxl`; o índice dos hinos é o mesmo). O baixo é o da tuba (oitava mais grave).
-  Ao escolher a voz **Baixo**, o app troca para o clarone baixo (o contrabaixo toca na mesma oitava da tuba); ao escolher **Soprano**, volta ao clarinete.
-  No floreado o contrabaixo não ganha a oitava extra do modo Normal (já fica na oitava da tuba).
+- **Normal**: 4 vozes, pasta `hinos/`, clarinetes e clarones.
+- **Floreado**: pasta `hinos-floreado/` (mesmos nomes `001.mxl`…`480.mxl`; o índice dos hinos é o mesmo). Só aparece o **soprano** (tela, partitura e digitação) e só os **clarinetes** ficam disponíveis. O **baixo** toca sozinho, de fundo, com **som de tuba** (`samples/tuba/`); o botão **🎺 Tuba** liga/desliga o fundo.
+  Voltando ao Normal, o instrumento que o músico tinha escolhido (inclusive clarone) é restaurado.
